@@ -71,11 +71,33 @@ app.get('/daily-plan', async (c) => {
     if (!GITHUB_USERNAME) {
       return c.json({ error: 'GitHub username not configured for daily plan.' }, 500)
     }
-    const { data: githubIssues } = await octokit.rest.issues.listForAuthenticatedUser({
-      state: 'open',
-      assignee: GITHUB_USERNAME,
-      per_page: 100,
-    })
+
+    const repoName = c.req.query('repo'); // クエリパラメータからリポジトリ名を取得
+
+    let githubIssues;
+    if (repoName) {
+      // 特定のリポジトリのIssueを取得
+      // ownerはGITHUB_USERNAMEと仮定
+      console.log(`Fetching issues for repo: ${GITHUB_USERNAME}/${repoName}`);
+      const { data } = await octokit.rest.issues.listForRepo({
+        owner: GITHUB_USERNAME,
+        repo: repoName,
+        state: 'open',
+        assignee: GITHUB_USERNAME,
+        per_page: 100,
+      });
+      githubIssues = data;
+    } else {
+      // リポジトリが指定されていない場合は、認証ユーザーにアサインされたすべてのIssueを取得
+      console.log('Fetching all issues for authenticated user.');
+      const { data } = await octokit.rest.issues.listForAuthenticatedUser({
+        state: 'open',
+        assignee: GITHUB_USERNAME,
+        per_page: 100,
+      });
+      githubIssues = data;
+    }
+
     const issues = githubIssues.map(issue => ({
       id: issue.id,
       number: issue.number,
